@@ -1,5 +1,6 @@
 bin/
 obj/
+compile_flags.txt
 .env
 
 ### NetBeans ###
