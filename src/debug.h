@@ -1,0 +1,12 @@
+#ifndef DEBUG_H
+#define DEBUG_H
+
+#include "glib.h"
+#include <string.h>
+
+#define ERROR "\x1b[31m"
+#define RESET "\x1b[0m"
+
+#define DEBUG(msg) g_print("%s[DEBUG] %s\n%s", ERROR, strerror((msg)), RESET)
+
+#endif
