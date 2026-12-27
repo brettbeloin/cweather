@@ -12,12 +12,19 @@ EXE = $(BIN)/cweather
 CFLAGS += $(shell pkg-config --cflags gtk4)
 LDLIBS += $(shell pkg-config --libs gtk4)
 
+# Builds are strict by default. "make loose" keeps the warnings but drops -Werror.
+ifneq (,$(filter loose,$(MAKECMDGOALS)))
+CFLAGS := $(filter-out -Werror,$(CFLAGS))
+endif
+
 FILES   = $(wildcard $(SRC)/*.c)
 HEADERS = $(wildcard $(SRC)/*.h)
 OBJS    = $(FILES:$(SRC)/%.c=$(OBJ)/%.o)
 DEPS    = $(OBJS:.o=.d)
 
 all: $(EXE) compile_flags.txt
+
+strict loose: all
 
 run: $(EXE) compile_flags.txt
 	@./$(EXE)
@@ -26,12 +33,16 @@ $(EXE): $(OBJS)
 	@mkdir -p $(@D)
 	$(CC) $^ $(LDLIBS) -o $@
 
-$(OBJ)/%.o: $(SRC)/%.c Makefile
+$(OBJ)/%.o: $(SRC)/%.c Makefile compile_flags.txt
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
-compile_flags.txt: Makefile
-	@printf "%s\n" $(CFLAGS) > $@
+# Checked every time, but only rewritten when the flags change, so switching
+# between strict and loose recompiles everything.
+compile_flags.txt: FORCE
+	@printf "%s\n" $(CFLAGS) | cmp -s - $@ || printf "%s\n" $(CFLAGS) > $@
+
+FORCE:
 
 clean:
 	@echo "Cleaning Project"
@@ -39,4 +50,4 @@ clean:
 
 -include $(DEPS)
 
-.PHONY: all run clean
+.PHONY: all strict loose run clean FORCE
