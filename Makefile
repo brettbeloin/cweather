@@ -1,7 +1,11 @@
 # -*- MakeFile -*- 
 
 CC = clang
-CFLAGS = -Wall -Wextra -Werror -Wconversion -Wpedantic -Wshadow -I/usr/include/gtk-4.0 -I/usr/include/pango-1.0 -I/usr/include/fribidi -I/usr/include/harfbuzz -I/usr/include/gdk-pixbuf-2.0 -I/usr/include/glycin-2 -I/usr/include/cairo -I/usr/include/freetype2 -I/usr/include/libpng16 -I/usr/include/pixman-1 -I/usr/include/graphene-1.0 -I/usr/lib/graphene-1.0/include -mfpmath=sse -msse -msse2 -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -DWITH_GZFILEOP -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/elogind -I/usr/include/sysprof-6 -pthread
+VERSION = -std=c17
+CFLAGS = -g -Wall -Wextra -Wpedantic -Wshadow
+STRICT = -Werror -Wconversion -Wmissing-prototypes -Wformat=2 -Wconditional-uninitialized -Wcast-qual
+SANITIZE = -fsanitize=address,undefined -fno-omit-frame-pointer
+LDFLAGS =
 LDLIBS =
 
 SRC = src
@@ -12,9 +16,15 @@ EXE = $(BIN)/cweather
 CFLAGS += $(shell pkg-config --cflags gtk4)
 LDLIBS += $(shell pkg-config --libs gtk4)
 
-# Builds are strict by default. "make loose" keeps the warnings but drops -Werror.
-ifneq (,$(filter loose,$(MAKECMDGOALS)))
-CFLAGS := $(filter-out -Werror,$(CFLAGS))
+# Builds are strict by default. "make loose" leaves out the STRICT flags.
+ifeq (,$(filter loose,$(MAKECMDGOALS)))
+CFLAGS += $(STRICT)
+endif
+
+# "make debug" adds runtime memory checks. It can be combined with loose or run.
+ifneq (,$(filter debug,$(MAKECMDGOALS)))
+CFLAGS += $(SANITIZE)
+LDFLAGS += $(SANITIZE)
 endif
 
 FILES   = $(wildcard $(SRC)/*.c)
@@ -22,27 +32,31 @@ HEADERS = $(wildcard $(SRC)/*.h)
 OBJS    = $(FILES:$(SRC)/%.c=$(OBJ)/%.o)
 DEPS    = $(OBJS:.o=.d)
 
-all: $(EXE) compile_flags.txt
+strict loose debug: all
 
-strict loose: all
+all: $(EXE) compile_flags.txt
 
 run: $(EXE) compile_flags.txt
 	@./$(EXE)
 
 $(EXE): $(OBJS)
 	@mkdir -p $(@D)
-	$(CC) $^ $(LDLIBS) -o $@
+	$(CC) $(VERSION) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 $(OBJ)/%.o: $(SRC)/%.c Makefile compile_flags.txt
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(VERSION) $(CFLAGS) -MMD -MP -c $< -o $@
 
 # Checked every time, but only rewritten when the flags change, so switching
-# between strict and loose recompiles everything.
+# between strict, loose and debug recompiles everything.
 compile_flags.txt: FORCE
-	@printf "%s\n" $(CFLAGS) | cmp -s - $@ || printf "%s\n" $(CFLAGS) > $@
+	@printf "%s\n" $(VERSION) $(CFLAGS) | cmp -s - $@ || printf "%s\n" $(VERSION) $(CFLAGS) > $@
 
 FORCE:
+
+# Static analysis only: finds bugs such as uninitialized values without building.
+analyze:
+	$(CC) --analyze --analyzer-output text -Xclang -analyzer-werror $(VERSION) $(CFLAGS) $(FILES)
 
 clean:
 	@echo "Cleaning Project"
@@ -50,4 +64,4 @@ clean:
 
 -include $(DEPS)
 
-.PHONY: all strict loose run clean FORCE
+.PHONY: all strict loose debug run analyze clean FORCE
