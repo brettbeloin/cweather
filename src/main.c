@@ -7,7 +7,7 @@
 static void PrintTest(GtkWidget *widget, gpointer data) {
     (void)widget;
     const char *text = gtk_editable_get_text(GTK_EDITABLE(data));
-    g_print("%s\n", text);
+    STR_DEBUG(text);
 }
 
 static void activate(GtkApplication *app, gpointer user_data) {
