@@ -50,20 +50,33 @@ make run
 Run the app from the project root, because it loads `css/style.css` by relative
 path.
 
-| Command          | What it does                                            |
-| ---------------- | ------------------------------------------------------- |
-| `make`           | Same as `make strict`                                   |
-| `make strict`    | Builds `bin/cweather`, treating warnings as errors      |
-| `make loose`     | Builds with the same warnings, but they don't stop it   |
-| `make run`       | Does a strict build if needed, then starts the app      |
-| `make loose run` | Does a loose build if needed, then starts the app       |
-| `make clean`     | Removes the build output and `compile_flags.txt`        |
+| Command          | What it does                                               |
+| ---------------- | ---------------------------------------------------------- |
+| `make`           | Same as `make strict`                                      |
+| `make strict`    | Builds with extra warnings and treats warnings as errors   |
+| `make loose`     | Builds with fewer warnings, and they don't stop the build  |
+| `make debug`     | Strict build that also checks for memory errors at runtime |
+| `make run`       | Does a strict build if needed, then starts the app         |
+| `make analyze`   | Looks for bugs with Clang's static analyzer                |
+| `make clean`     | Removes the build output and `compile_flags.txt`           |
 
-Switching between strict and loose recompiles everything, so warnings from a
-loose build can't slip past a later strict one.
+Targets can be combined: `make loose run`, `make debug run`, or
+`make loose debug run`.
 
-Each build also generates `compile_flags.txt`, which gives clangd the same compiler flags as the build, so editor
-diagnostics match.
+### Build modes
+
+- **All builds** use C17, debug info (`-g`), `-Wall`, `-Wextra`, `-Wpedantic`,
+  and `-Wshadow`.
+- **Strict** adds `-Werror`, `-Wconversion`, `-Wmissing-prototypes`,
+  `-Wformat=2`, `-Wconditional-uninitialized`, and `-Wcast-qual`.
+- **Debug** adds AddressSanitizer and UndefinedBehaviorSanitizer, which report
+  problems such as use-after-free and buffer overflows while the app runs.
+
+Switching modes recompiles everything, so warnings from a loose build can't slip
+past a later strict one.
+
+Each build also generates `compile_flags.txt`, which gives clangd the same
+compiler flags as the build, so editor diagnostics match.
 
 ## Project layout
 
